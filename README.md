@@ -138,6 +138,38 @@ A snapshot, not a record to diff: processes, memory and event counts change ever
 - `UNEXPECTED_SHUTDOWNS` counts Kernel-Power 41 in the window, including any shutdown the operator caused by unplugging the machine; check the dates.
 - Windows' reliability counters are often all zero or empty on SATA drives behind Intel RST (`busType` `RAID`); only smartctl gives real SMART data there.
 
+## Malware check (unknown machines)
+
+Any machine whose history you don't know (a friend's or new client's PC, a used laptop, the old PC in a migration) gets a malware scan before you trust it or copy anything off it. In a profile migration that means the **source PC, before the export**: whatever is in the user's profile goes into the zip and onto the new machine. The restored profile on the target gets a second scan before the user's first sign-in.
+
+**1. Microsoft Defender (built in, Windows 10/11).** Check first that it is the active engine: with a third-party AV installed it runs passive or not at all (`AMRunningMode` is `Passive` or `Not running`), and that AV's own scanner is the one to use. Over SSH:
+
+```powershell
+Get-MpComputerStatus | Select-Object AMRunningMode, AntivirusEnabled, AntivirusSignatureLastUpdated
+Update-MpSignature
+Start-MpScan -ScanType QuickScan                                  # minutes
+Start-MpScan -ScanType FullScan                                   # an hour or more; run win-run/ssh as a background command
+Start-MpScan -ScanType CustomScan -ScanPath C:\Users\<user>       # e.g. a restored profile
+Get-MpThreatDetection | Select-Object InitialDetectionTime, ThreatID, ActionSuccess, Resources
+Get-MpThreat | Select-Object ThreatName, SeverityID, IsActive
+```
+
+`Start-MpWDOScan` runs a Microsoft Defender Offline scan: it **restarts the machine** and scans before Windows loads (rootkits that hide from an in-Windows scan). At the machine: Windows Security > Virus & threat protection > Scan options.
+
+**2. Microsoft Safety Scanner (`msert.exe`), from a stick.** A standalone on-demand scanner with Defender's engine and current definitions; no install, runs alongside any AV, and works on a machine with no SSH yet. Not part of `win-usb-kit` (each copy expires; download it on the day):
+
+```bash
+d=$(mktemp -d); curl -fsSL -o "$d/msert.exe" 'https://go.microsoft.com/fwlink/?LinkId=212732'   # 64-bit (x64) build
+osslsigncode verify -in "$d/msert.exe"    # brew install osslsigncode
+cp "$d/msert.exe" /Volumes/<stick>/scanner/
+```
+
+On the Mac, `osslsigncode` reports `Signature verification: failed` with `unable to get local issuer certificate`, because macOS's CA bundle doesn't carry Microsoft's code-signing root. What matters there: `Current message digest` equals `Calculated message digest` (file intact) and the signer is `CN=Microsoft Corporation`. Windows has the root and shows the publisher as verified in the UAC prompt. The same holds for other vendor installers checked this way (e.g. one signed by a Symantec-issued certificate).
+
+At the machine: right-click `msert.exe` > **Run as administrator** (the UAC prompt should name Microsoft Corporation), accept the licence, pick **Full scan** (1-3 hours; keep the machine on AC power and awake), **Quick scan**, or **Customized scan** for one folder. If it removes anything, restart and scan again until clean. Log: `C:\Windows\debug\msert.log` (copy it to the stick to read it later). It stops working **10 days after download**; nothing to uninstall, delete the file afterwards.
+
+**3. Second opinions**, when the first scan finds something or the machine behaves suspiciously: Malwarebytes Free (strong on adware, browser hijackers and unwanted programs, which Defender is lenient about; it installs, so remove it afterwards), ESET Online Scanner, Kaspersky Virus Removal Tool. They run alongside Defender without conflict.
+
 ## Discovery from a flash drive
 
 For a first visit, before a machine has SSH (and to leave nothing behind on it): one launcher, `discovery.cmd`, runs `get-inventory`, `get-health` and `get-app-usage` from the stick and writes their JSON back to it. Read-only on the machine. A second launcher, `enable-ssh.cmd`, sets up SSH from the same stick (it changes the machine), see [At the machine, from the USB kit](#at-the-machine-from-the-usb-kit).
