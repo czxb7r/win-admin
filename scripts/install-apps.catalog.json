@@ -40,6 +40,13 @@
       "Signer": "Tailscale Inc.",
       "MsiArgs": "TS_NOLAUNCH=\"true\" TS_INSTALLUPDATES=\"always\"",
       "Match": "Tailscale"
+    },
+    "libreoffice": {
+      "Name": "LibreOffice 26.8.3",
+      "Url": "https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi",
+      "Signer": "The Document Foundation",
+      "Sha256": "0E6918C273EABBDBBD800EE0DACBBF130A14C13C2E4CEC861B06DD59E015BF94",
+      "Match": "LibreOffice *"
     }
   }
 }
